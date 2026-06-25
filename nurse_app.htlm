@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินสมรรถนะพยาบาลเวรตรวจการ (Master Edition)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; color: #0f172a; }
+        .chart-container { position: relative; width: 100%; max-width: 800px; margin-left: auto; margin-right: auto; height: 350px; max-height: 400px; }
+        @media (min-width: 768px) { .chart-container { height: 400px; } }
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .radio-btn:checked + div { background-color: #2563eb; color: white; border-color: #2563eb; }
+        .tab-active { border-bottom: 4px solid #2563eb; color: #2563eb; font-weight: bold; }
+        .quiz-option:checked + div { background-color: #eff6ff; border-color: #3b82f6; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <nav class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center overflow-x-auto custom-scrollbar">
+            <div class="flex items-center gap-2 pr-4">
+                <span class="text-2xl">&#127973;</span>
+                <h1 class="text-lg font-bold whitespace-nowrap">NS Competency</h1>
+            </div>
+            <div class="flex gap-2 md:gap-4 min-w-max">
+                <button onclick="switchView('assessment')" id="nav-assessment" class="px-3 py-2 tab-active transition whitespace-nowrap">1. ประเมินสมรรถนะ</button>
+                <button onclick="switchView('test')" id="nav-test" class="px-3 py-2 text-slate-400 hover:text-white transition whitespace-nowrap">2. ทำแบบทดสอบ</button>
+                <button onclick="switchView('login')" id="nav-dashboard" class="px-3 py-2 text-slate-400 hover:text-white transition whitespace-nowrap">3. แดชบอร์ดผู้บริหาร</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8 max-w-6xl">
+
+        <div id="view-assessment" class="block">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-10">
+                <div class="text-center mb-10 border-b pb-6">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2">แบบประเมินสมรรถนะพยาบาลเวรตรวจการ</h2>
+                    <p class="text-slate-500">ประเมินระดับพฤติกรรม (1-5) เพื่อวิเคราะห์จุดแข็ง-จุดอ่อน และจัดทำแผนพัฒนารายบุคคล (IDP)</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <div class="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                        <label class="block text-sm font-bold text-blue-900 mb-3">ประเภทการประเมิน</label>
+                        <div class="flex gap-4 mb-4">
+                            <label class="cursor-pointer flex-1">
+                                <input type="radio" name="evalType" value="self" class="hidden radio-btn" onchange="toggleEvaluator()" checked>
+                                <div class="text-center py-2 px-4 border border-blue-300 rounded-lg text-blue-800 font-semibold bg-white transition">ประเมินตนเอง</div>
+                            </label>
+                            <label class="cursor-pointer flex-1">
+                                <input type="radio" name="evalType" value="supervisor" class="hidden radio-btn" onchange="toggleEvaluator()">
+                                <div class="text-center py-2 px-4 border border-blue-300 rounded-lg text-blue-800 font-semibold bg-white transition">ผู้อื่นประเมิน</div>
+                            </label>
+                        </div>
+                        
+                        <div id="evaluator-details" class="hidden space-y-4 pt-4 border-t border-blue-200">
+                            <div>
+                                <label class="block text-sm font-semibold mb-1">ชื่อ-สกุล ผู้ประเมิน</label>
+                                <input type="text" id="evaluator-name" class="w-full p-2 border rounded-lg" placeholder="ระบุชื่อผู้ประเมิน">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold mb-1">ตำแหน่ง</label>
+                                <select id="evaluator-position" class="w-full p-2 border rounded-lg">
+                                    <option value="ชำนาญการ">ชำนาญการ</option>
+                                    <option value="ชำนาญการพิเศษ">ชำนาญการพิเศษ</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-bold mb-1">ชื่อ-สกุล ผู้รับการประเมิน</label>
+                            <input type="text" id="nurse-name" class="w-full p-2 border rounded-lg" placeholder="ระบุชื่อพยาบาล">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-1">หน่วยงาน</label>
+                            <input type="text" id="nurse-dept" class="w-full p-2 border rounded-lg" placeholder="ระบุหน่วยงาน">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-1">รอบการประเมิน</label>
+                            <select id="eval-round" class="w-full p-2 border rounded-lg bg-slate-50">
+                                <option value="ก่อนปฏิบัติงานจริง">ก่อนปฏิบัติงานจริง (ครั้งแรก)</option>
+                                <option value="1 เดือน">1 เดือน</option>
+                                <option value="3 เดือน">3 เดือน</option>
+                                <option value="6 เดือน">6 เดือน</option>
+                                <option value="1 ปี">ประจำปี</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ข้อมูลคะแนน Pre-Post Test -->
+                <div class="bg-amber-50 p-6 rounded-xl border border-amber-200 mb-8 relative">
+                    <h3 class="font-bold text-amber-900 mb-4 flex items-center gap-2"><span>&#128221;</span> ข้อมูลคะแนนทดสอบความรู้ (Pre-Post Test)</h3>
+                    
+                    <button onclick="switchView('test')" class="absolute top-4 right-6 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-bold shadow transition flex items-center gap-2">
+                        <span>ไปทำแบบทดสอบ (คลิก)</span>
+                    </button>
+                    
+                    <p class="text-xs text-amber-700 mt-2 italic">* สามารถพิมพ์คะแนนเอง หรือกดปุ่ม <strong>'ไปทำแบบทดสอบ'</strong> ในระบบเพื่อนำคะแนนมาใส่อัตโนมัติ</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">คะแนน Pre-test (เต็ม 40)</label>
+                            <input type="number" id="pre-test" min="0" max="40" class="w-full p-3 border rounded-lg bg-white" placeholder="0 - 40">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">คะแนน Post-test (เต็ม 40)</label>
+                            <input type="number" id="post-test" min="0" max="40" class="w-full p-3 border rounded-lg bg-white" placeholder="0 - 40">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="font-bold text-xl text-slate-800 mb-4 border-l-4 border-blue-600 pl-3">การประเมินสมรรถนะหลัก 10 ด้าน</h3>
+                    <p class="text-sm text-slate-500 mb-6">เลือกระดับ 1 (ต้องปรับปรุง) ถึง 5 (เป็นแบบอย่าง)</p>
+                    <div id="competency-container" class="space-y-6"></div>
+                </div>
+
+                <button onclick="submitAssessment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition transform hover:-translate-y-1">
+                    บันทึกผลการประเมิน
+                </button>
+            </div>
+        </div>
+
+        <div id="view-test" class="hidden">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-10 max-w-4xl mx-auto">
+                <div class="text-center mb-8 border-b pb-6">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2">แบบทดสอบก่อน-หลังการพัฒนา</h2>
+                    <p class="text-lg text-slate-600">เรื่อง สมรรถนะพยาบาลเวรตรวจการนอกเวลา</p>
+                    <p class="text-sm text-slate-500 mt-2">(จำนวน 40 ข้อ คะแนนเต็ม 40 คะแนน)</p>
+                </div>
+
+                <!-- Consent Form -->
+                <div class="bg-blue-50 border border-blue-200 p-5 rounded-xl mb-8 text-sm text-slate-700 leading-relaxed">
+                    <h3 class="font-bold text-blue-900 mb-2 text-base">คำชี้แจงและความยินยอมในการเก็บ ใช้ และประมวลผลข้อมูลส่วนบุคคล</h3>
+                    <p class="mb-2">กลุ่มภารกิจด้านการพยาบาล มีความประสงค์เก็บรวบรวม ใช้ และประมวลผลข้อมูลของท่าน เพื่อใช้ในการประเมินสมรรถนะพยาบาลเวรตรวจการนอกเวลา การจัดทำแผนพัฒนารายบุคคล การติดตามความก้าวหน้าหลังการพัฒนา และการจัดทำ Dashboard เพื่อบริหารจัดการการพัฒนาบุคลากรทางการพยาบาล</p>
+                    <p class="font-semibold mt-2 text-blue-800">การตอบแบบทดสอบนี้ถือว่าท่านได้รับทราบและยินยอมตามวัตถุประสงค์ดังกล่าวแล้ว</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div>
+                        <label class="block text-sm font-bold mb-1">ประเภทการทดสอบที่ต้องการ</label>
+                        <select id="quiz-type" class="w-full p-3 border rounded-lg bg-slate-50 focus:ring-2 focus:ring-blue-500">
+                            <option value="pre">ก่อนการพัฒนา (Pre-test)</option>
+                            <option value="post">หลังการพัฒนา (Post-test)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="quiz-container" class="space-y-6 mb-8"></div>
+
+                <div id="quiz-result-box" class="hidden bg-emerald-50 border border-emerald-200 p-8 rounded-2xl text-center mb-8">
+                    <h3 class="text-2xl font-bold text-emerald-800 mb-2">ทำแบบทดสอบเสร็จสิ้น</h3>
+                    <p class="text-slate-600 mb-4">คะแนนที่ได้</p>
+                    <div class="text-6xl font-extrabold text-emerald-600 mb-6"><span id="quiz-score-display">0</span> <span class="text-2xl text-emerald-500">/ 40</span></div>
+                    
+                    <button onclick="transferScoreToAssessment()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl shadow-md transition">
+                        นำคะแนนกลับไปบันทึกในหน้าประเมินสมรรถนะ
+                    </button>
+                    <button onclick="resetQuiz()" class="mt-4 block mx-auto text-sm text-slate-500 hover:text-slate-800 underline">ทำแบบทดสอบใหม่อีกครั้ง</button>
+                </div>
+
+                <button id="submit-quiz-btn" onclick="submitQuiz()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition">
+                    ส่งคำตอบแบบทดสอบ
+                </button>
+            </div>
+        </div>
+
+        <div id="view-login" class="hidden">
+            <div class="max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl border border-slate-200 mt-10">
+                <div class="text-center mb-8">
+                    <div class="text-5xl mb-4">&#128274;</div>
+                    <h2 class="text-2xl font-bold text-slate-800">เข้าสู่ระบบแดชบอร์ด</h2>
+                    <p class="text-slate-500 text-sm">สำหรับผู้บริหารจัดการระบบ</p>
+                </div>
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-bold mb-2">เลือกชื่อผู้ใช้งาน</label>
+                        <select id="login-user" class="w-full p-3 border rounded-xl bg-slate-50">
+                            <option value="">-- กรุณาเลือก --</option>
+                            <option value="สุจิตรา แจ่มกระจาย">สุจิตรา แจ่มกระจาย</option>
+                            <option value="สุขุมาภรณ์ สุขเก่า">สุขุมาภรณ์ สุขเก่า</option>
+                            <option value="สุคนธ์จิต อุปนันชัย">สุคนธ์จิต อุปนันชัย</option>
+                            <option value="อรุณี ทองดี">อรุณี ทองดี</option>
+                            <option value="สุภาภรณ์ สังขดิถี">สุภาภรณ์ สังขดิถี</option>
+                            <option value="วนิดา ว่องทรง">วนิดา ว่องทรง</option>
+                            <option value="อัฏฐพร ถาวรกุล">อัฏฐพร ถาวรกุล</option>
+                        </select>
+                    </div>
+                    <button onclick="processLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition">
+                        เข้าสู่ระบบ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-dashboard" class="hidden space-y-8">
+            <div class="flex justify-between items-end mb-8 border-b pb-4">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800">แดชบอร์ดผู้บริหาร</h2>
+                    <p class="text-slate-500 mt-1">ยินดีต้อนรับ, <span id="dash-user-name" class="font-bold text-blue-600"></span></p>
+                </div>
+                <button onclick="switchView('assessment')" class="text-sm font-bold text-slate-500 hover:text-slate-800 bg-slate-200 px-4 py-2 rounded-lg">ออกจากระบบ</button>
+            </div>
+
+            <!-- เพิ่มการ์ดจุดแข็ง จุดอ่อนองค์กร -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border-t-4 border-blue-600 text-center flex flex-col justify-center">
+                    <p class="text-xs text-slate-500 font-bold mb-1">ผู้รับประเมิน</p>
+                    <p class="text-3xl font-extrabold text-slate-800" id="dash-total-users">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border-t-4 border-indigo-500 text-center flex flex-col justify-center">
+                    <p class="text-xs text-slate-500 font-bold mb-1">สมรรถนะเฉลี่ย</p>
+                    <p class="text-3xl font-extrabold text-indigo-600" id="dash-avg-score">0.0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border-t-4 border-rose-400 text-center flex flex-col justify-center">
+                    <p class="text-xs text-slate-500 font-bold mb-1">เฉลี่ย Pre-test</p>
+                    <p class="text-3xl font-extrabold text-rose-500" id="dash-avg-pre">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border-t-4 border-emerald-400 text-center flex flex-col justify-center">
+                    <p class="text-xs text-slate-500 font-bold mb-1">เฉลี่ย Post-test</p>
+                    <p class="text-3xl font-extrabold text-emerald-500" id="dash-avg-post">0</p>
+                </div>
+                <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm border-t-4 border-emerald-600 text-center flex flex-col justify-center">
+                    <p class="text-xs text-emerald-700 font-bold mb-2">⭐ สมรรถนะเด่น</p>
+                    <p class="text-sm font-bold text-emerald-900 leading-snug" id="dash-top-strength">-</p>
+                </div>
+                <div class="bg-rose-50 p-4 rounded-2xl shadow-sm border-t-4 border-rose-600 text-center flex flex-col justify-center">
+                    <p class="text-xs text-rose-700 font-bold mb-2">🔧 จุดต้องพัฒนา</p>
+                    <p class="text-sm font-bold text-rose-900 leading-snug" id="dash-top-weakness">-</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-lg mb-2">ภาพรวมสมรรถนะ 10 ด้าน</h3>
+                    <p class="text-xs text-slate-500 mb-6">เปรียบเทียบคะแนนเฉลี่ยกับค่าเป้าหมาย (ระดับ 3)</p>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-lg mb-2">เปรียบเทียบคะแนนทดสอบความรู้</h3>
+                    <p class="text-xs text-slate-500 mb-6">คะแนนเฉลี่ยจำแนกตามรอบการประเมิน</p>
+                    <div class="chart-container">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="p-6 border-b bg-slate-50">
+                    <h3 class="font-bold text-lg">ฐานข้อมูลผลการประเมินและการพัฒนา (IDP)</h3>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-white border-b text-sm text-slate-500 uppercase">
+                                <th class="p-4 whitespace-nowrap">ชื่อ-สกุล / หน่วยงาน</th>
+                                <th class="p-4 whitespace-nowrap">รอบประเมิน</th>
+                                <th class="p-4 text-center whitespace-nowrap">คะแนนเฉลี่ย</th>
+                                <th class="p-4 text-center whitespace-nowrap">Post-test</th>
+                                <th class="p-4 whitespace-nowrap">ระดับสมรรถนะ / จุดแข็ง-จุดอ่อน</th>
+                                <th class="p-4 whitespace-nowrap">แผน IDP</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-table-body" class="text-sm divide-y"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal ผลการประเมินรายบุคคล -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-900/70 z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
+            <div class="bg-emerald-600 p-6 text-center text-white">
+                <div class="text-5xl mb-2">🎉</div>
+                <h2 class="text-2xl font-bold">บันทึกผลสำเร็จ!</h2>
+                <p class="text-emerald-100 text-sm mt-1">ข้อมูลถูกจัดเก็บลงฐานข้อมูลเรียบร้อยแล้ว</p>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex justify-between items-center border-b pb-4">
+                    <span class="text-slate-500">คะแนนสมรรถนะเฉลี่ย</span>
+                    <span class="text-3xl font-bold text-slate-800" id="modal-avg-score">0.0</span>
+                </div>
+                <div class="flex justify-between items-center border-b pb-4">
+                    <span class="text-slate-500">ระดับความพร้อม</span>
+                    <span class="text-xl font-bold px-3 py-1 rounded-full border" id="modal-grade">-</span>
+                </div>
+                <div>
+                    <h4 class="font-bold text-emerald-600 flex items-center gap-1 mb-2"><span class="text-lg">⭐</span> จุดแข็ง (Strengths)</h4>
+                    <p class="text-sm text-slate-700 bg-emerald-50 p-3 rounded-lg border border-emerald-100" id="modal-strengths">-</p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-rose-600 flex items-center gap-1 mb-2"><span class="text-lg">🔧</span> จุดที่ต้องพัฒนา / IDP</h4>
+                    <p class="text-sm text-slate-700 bg-rose-50 p-3 rounded-lg border border-rose-100" id="modal-weaknesses">-</p>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t flex gap-4">
+                <button onclick="closeResultModal()" class="flex-1 bg-white border border-slate-300 text-slate-700 py-2 rounded-xl font-bold hover:bg-slate-100 transition">ปิดหน้าต่าง</button>
+                <button onclick="goToLoginFromModal()" class="flex-1 bg-blue-600 text-white py-2 rounded-xl font-bold hover:bg-blue-700 transition shadow-md">ดูแดชบอร์ด</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= QUIZ DATA (40 ข้อ) =================
+        const quizQuestions = [
+            { q: "1. บทบาทสำคัญที่สุดของพยาบาลเวรตรวจการนอกเวลา คือข้อใด", choices: ["ก. กำกับ สนับสนุน ประสานงาน และแก้ไขปัญหาเพื่อให้บริการพยาบาลปลอดภัยต่อเนื่อง", "ข. ตรวจสอบเอกสารทุกหน่วยงานให้ครบถ้วน", "ค. ปฏิบัติหน้าที่แทนหัวหน้าหอผู้ป่วยทุกเรื่อง", "ง. รับผิดชอบเฉพาะการจัดอัตรากำลังในช่วงนอกเวลาราชการ"], ans: 0 },
+            { q: "2. เมื่อพบหลายปัญหาเกิดขึ้นพร้อมกัน เวรตรวจการควรตัดสินใจโดยยึดหลักใดเป็นอันดับแรก", choices: ["ก. ปัญหาที่แก้ไขง่ายที่สุด", "ข. ปัญหาที่หัวหน้าเวรร้องขอก่อน", "ค. ปัญหาที่เกี่ยวข้องกับเอกสารรายงานก่อน", "ง. ปัญหาที่กระทบความปลอดภัยของผู้ป่วยมากที่สุด"], ans: 3 },
+            { q: "3. ลักษณะของการตัดสินใจที่เหมาะสมของเวรตรวจการ คือข้อใด", choices: ["ก. ส่งต่อให้หัวหน้าเวรตัดสินใจเองทั้งหมด", "ข. ประเมินสถานการณ์ จัดลำดับความเร่งด่วน ประสานผู้เกี่ยวข้อง และติดตามผล", "ค. ตัดสินใจเร็วโดยไม่ต้องประสานใคร", "ง. รอผู้บริหารสั่งการทุกครั้ง"], ans: 1 },
+            { q: "4. ในสถานการณ์ที่หัวหน้าเวรไม่มั่นใจว่าจะรายงานแพทย์หรือไม่ เนื่องจากผู้ป่วยเริ่มมีอาการเปลี่ยนแปลงเล็กน้อย พยาบาลเวรตรวจการควรดำเนินการอย่างไร", choices: ["ก. ให้รอดูอาการก่อนจนกว่าจะมีอาการชัดเจน", "ข. ให้หัวหน้าเวรตัดสินใจเอง เพราะเป็นผู้ดูแลผู้ป่วยโดยตรง", "ค. บันทึกไว้ในรายงานเวรตรวจการเพื่อส่งต่อวันรุ่งขึ้น", "ง. ร่วมประเมินข้อมูล จัดระดับความเร่งด่วน สนับสนุนการรายงานแพทย์ และกำหนดแผนติดตามอาการ"], ans: 3 },
+            { q: "5. ข้อมูลใดสำคัญที่สุดในการประเมินความเพียงพอของอัตรากำลังนอกเวลาราชการ", choices: ["ก. จำนวนเตียงทั้งหมดของหน่วยงาน", "ข. จำนวนพยาบาลประจำหน่วยงานทั้งหมด", "ค. จำนวนผู้ป่วย ภาระงาน ความรุนแรงของผู้ป่วย และสมรรถนะของบุคลากรในเวร", "ง. จำนวนบุคลากรที่ขึ้นเวรเทียบกับเวรเมื่อวาน"], ans: 2 },
+            { q: "6. หากพบว่าหอผู้ป่วยมีผู้ป่วยหนักหลายรายและอัตรากำลังไม่เพียงพอ เวรตรวจการควรดำเนินการอย่างไร", choices: ["ก. บันทึกไว้แล้วให้หน่วยงานแก้ไขเอง", "ข. แจ้งให้พยาบาลทำงานให้เร็วขึ้น", "ค. รอจนเกิดอุบัติการณ์แล้วจึงรายงาน", "ง. ประเมินความเสี่ยง จัดลำดับงานสำคัญ ประสานกำลังเสริมหรือความช่วยเหลือ และติดตามผล"], ans: 3 },
+            { q: "7. ข้อใดเป็นตัวอย่างการบริหารทรัพยากรที่เหมาะสมของเวรตรวจการ", choices: ["ก. ประสานยืมอุปกรณ์จำเป็นจากหน่วยงานที่พร้อมกว่าเมื่อผู้ป่วยมีความจำเป็นเร่งด่วน", "ข. สั่งให้ทุกหน่วยงานเก็บอุปกรณ์ไว้เอง", "ค. ให้ญาติผู้ป่วยจัดหาอุปกรณ์แทน", "ง. แจ้งปัญหาไว้ในรายงานโดยไม่ต้องแก้ไขในเวรนั้น"], ans: 0 },
+            { q: "8. ข้อใดสะท้อนการบริหารอัตรากำลังเชิงป้องกันของพยาบาลเวรตรวจการได้ดีที่สุด", choices: ["ก. รอให้หน่วยงานแจ้งขอกำลังเสริมก่อนทุกครั้ง", "ข. ประเมินแนวโน้มภาระงาน ผู้ป่วยรับใหม่ ผู้ป่วยหนัก และความเสี่ยงของหน่วยงาน เพื่อวางแผนช่วยเหลือล่วงหน้า", "ค. ตรวจสอบจำนวนบุคลากรเฉพาะต้นเวรเท่านั้น", "ง. ให้ทุกหน่วยงานบริหารอัตรากำลังภายในหน่วยงานเองโดยไม่ต้องประสานกัน"], ans: 1 },
+            { q: "9. ผู้ป่วยกลุ่มใดควรได้รับการติดตามเป็นพิเศษจากเวรตรวจการนอกเวลา", choices: ["ก. ผู้ป่วยที่ญาติมาเยี่ยมจำนวนมาก", "ข. ผู้ป่วยที่รอจำหน่ายกลับบ้าน", "ค. ผู้ป่วยที่นอนโรงพยาบาลมานานเท่านั้น", "ง. ผู้ป่วย NEWS/EWS สูง ผู้ป่วยอาการเปลี่ยนแปลง ผู้ป่วยรอ ICU หรือผู้ป่วยวิกฤต"], ans: 3 },
+            { q: "10. เมื่อหัวหน้าเวรรายงานว่าผู้ป่วย Sepsis มีความดันโลหิตต่ำลง เวรตรวจการควรทำสิ่งใดก่อน", choices: ["ก. ตรวจสอบว่ามีการประเมินซ้ำ รายงานแพทย์ ให้การรักษาตามแผน และติดตามอาการอย่างใกล้ชิด", "ข. รอประเมินซ้ำในเวรถัดไป", "ค. แจ้งให้ญาติสังเกตอาการ", "ง. บันทึกไว้เป็นข้อมูลเวรตรวจโดยไม่ต้องดำเนินการเพิ่ม"], ans: 0 },
+            { q: "11. ข้อใดสะท้อนการดูแลผู้ป่วยอาการเปลี่ยนแปลงที่เหมาะสมที่สุด", choices: ["ก. รายงานแพทย์แล้วถือว่าสิ้นสุดหน้าที่", "ข. รอให้ผู้ป่วยมีอาการชัดเจนก่อนจึงดำเนินการ", "ค. ประเมินซ้ำ รายงานแพทย์ ดำเนินการตามแผน ติดตามผล และส่งต่อข้อมูลต่อเนื่อง", "ง. ให้พยาบาลเจ้าของไข้ตัดสินใจเองทั้งหมด"], ans: 2 },
+            { q: "12. ผู้ป่วยรายใดควรได้รับการติดตามเร่งด่วนที่สุดจากพยาบาลเวรตรวจการ", choices: ["ก. ผู้ป่วยรอผลตรวจทางห้องปฏิบัติการตามแผน", "ข. ผู้ป่วยหลังผ่าตัดที่ vital signs คงที่และปวดแผลเล็กน้อย", "ค. ผู้ป่วยเตรียมจำหน่ายกลับบ้านในวันถัดไป", "ง. ผู้ป่วยสูงอายุมีไข้ หายใจเร็ว ซึมลง และความดันโลหิตเริ่มต่ำ"], ans: 3 },
+            { q: "13. ประเด็นใดเป็นความเสี่ยงสำคัญที่เวรตรวจการควรนิเทศเชิงรุก", choices: ["ก. Patient Identification, Medication Safety, Blood Safety, Fall, Pressure Injury, Infection Prevention", "ข. การจัดแฟ้มเอกสารของหน่วยงาน", "ค. การตกแต่งหอผู้ป่วย", "ง. การจัดตารางประชุมประจำเดือน"], ans: 0 },
+            { q: "14. หากพบว่าผู้ป่วยไม่มีสายรัดข้อมือก่อนให้เลือด เวรตรวจการควรทำอย่างไร", choices: ["ก. ให้ดำเนินการให้เลือดต่อ เพราะมีใบสั่งแพทย์แล้ว", "ข. แจ้งให้พยาบาลระวังมากขึ้นแต่ให้เลือดต่อได้", "ค. หยุดกระบวนการให้เลือดทันที ตรวจสอบตัวตนให้ถูกต้อง และแก้ไขก่อนดำเนินการต่อ", "ง. บันทึกไว้เป็นข้อเสนอแนะหลังจบเวร"], ans: 2 },
+            { q: "15. การจัดการอุบัติการณ์ที่ถูกต้องควรประกอบด้วยข้อใด", choices: ["ก. แก้ไขเฉพาะผู้ป่วยรายนั้นโดยไม่ต้องรายงาน", "ข. หาผู้กระทำผิดก่อนเป็นอันดับแรก", "ค. รอประชุมประจำเดือนจึงค่อยดำเนินการ", "ง. ลดอันตรายทันที รายงานตามระบบ วิเคราะห์สาเหตุเบื้องต้น และติดตามป้องกันการเกิดซ้ำ"], ans: 3 },
+            { q: "16. หากพบว่าเกิด near miss จากการเตรียมยาผิดชนิด แต่ตรวจพบก่อนให้ยาแก่ผู้ป่วย พยาบาลเวรตรวจการควรดำเนินการอย่างไร", choices: ["ก. ไม่ต้องรายงานเพราะยังไม่ถึงผู้ป่วย", "ข. ให้แก้ไขทันที รายงานตามระบบความเสี่ยง และใช้เป็นบทเรียนเพื่อป้องกันการเกิดซ้ำ", "ค. ตักเตือนผู้เตรียมยาและจบเรื่อง", "ง. รอให้หัวหน้าหอผู้ป่วยพิจารณาในวันทำการ"], ans: 1 },
+            { q: "17. รูปแบบการสื่อสารที่เหมาะสมเมื่อต้องรายงานแพทย์หรือผู้บริหารในสถานการณ์เร่งด่วน คือข้อใด", choices: ["ก. เล่าเหตุการณ์ทั้งหมดตามลำดับเวลาโดยละเอียด", "ข. ส่งข้อความสั้น ๆ ว่า “ผู้ป่วยไม่ดี”", "ค. ใช้ SBAR หรือรูปแบบสื่อสารที่สั้น ชัดเจน ครบถ้วน", "ง. ให้หัวหน้าเวรรายงานเองโดยไม่ต้องติดตาม"], ans: 2 },
+            { q: "18. ข้อใดเป็นองค์ประกอบของ SBAR", choices: ["ก. Safety, Behavior, Action, Record", "ข. Situation, Background, Assessment, Recommendation", "ค. Service, Bed, Admission, Report", "ง. Staff, Bed, Accident, Risk"], ans: 1 },
+            { q: "19. การประสานงานที่มีประสิทธิภาพควรมีลักษณะอย่างไร", choices: ["ก. แจ้งข้อมูลเฉพาะปัญหา ไม่ต้องเสนอแนวทาง", "ข. แจ้งเฉพาะหน่วยงานของตนเอง", "ค. โทรแจ้งหลายคนพร้อมกันโดยไม่ต้องกำหนดผู้รับผิดชอบ", "ง. สื่อสารปัญหา ความเร่งด่วน ข้อมูลสำคัญ สิ่งที่ดำเนินการแล้ว และสิ่งที่ต้องการให้ช่วยเหลือ"], ans: 3 },
+            { q: "20. ข้อใดเป็นตัวอย่างการสื่อสารแบบ SBAR ที่เหมาะสมที่สุดเมื่อรายงานผู้ป่วยทรุดลง", choices: ["ก. “ผู้ป่วยเตียง 12 มี SpO₂ 86% ขณะให้ออกซิเจน 5 L/min มีประวัติปอดอักเสบ ประเมินแล้วหอบมาก RR 32 ครั้ง/นาที ขอให้แพทย์มาประเมินด่วนและพิจารณาแผนช่วยหายใจค่ะ”", "ข. “ผู้ป่วยดูไม่ค่อยดี ช่วยมาดูหน่อยค่ะ”", "ค. “ผู้ป่วยเตียง 12 เหนื่อยมากค่ะ ญาติกังวลมาก”", "ง. “ผู้ป่วยหอบค่ะ รายละเอียดอยู่ในเวชระเบียนแล้ว”"], ans: 0 },
+            { q: "21. การนิเทศของเวรตรวจการนอกเวลาควรมีลักษณะอย่างไร", choices: ["ก. เน้นจับผิดการทำงานของบุคลากร", "ข. ตรวจทุกเรื่องให้ละเอียดเท่ากันทุกหน่วยงาน", "ค. นิเทศเฉพาะเมื่อมีคำสั่งจากผู้บริหาร", "ง. สั้น กระชับ มุ่งความปลอดภัย ให้คำแนะนำที่ปฏิบัติได้ทันที"], ans: 3 },
+            { q: "22. ข้อใดเป็นตัวอย่างของ Micro-coaching ที่เหมาะสม", choices: ["ก. ตำหนิพยาบาลต่อหน้าผู้ป่วยเพื่อให้จดจำ", "ข. ชี้ให้เห็นสิ่งที่ทำได้ดี ระบุสิ่งที่ต้องปรับ และแนะนำวิธีแก้ไขทันที", "ค. บันทึกข้อผิดพลาดโดยไม่บอกหน่วยงาน", "ง. ให้พยาบาลไปอ่านคู่มือเองหลังจบเวร"], ans: 1 },
+            { q: "23. เมื่อพบว่าบันทึกทางการพยาบาลของผู้ป่วยเสี่ยงสูงไม่สะท้อนการประเมินซ้ำ เวรตรวจการควรทำอย่างไร", choices: ["ก. แนะนำให้บันทึกเพิ่มเติมให้สะท้อนอาการ การประเมิน การดูแล และผลการติดตาม", "ข. ปล่อยไว้เพราะเป็นหน้าที่ของพยาบาลเจ้าของไข้", "ค. รายงานผู้บริหารทันทีโดยไม่ต้องพูดกับหน่วยงาน", "ง. ให้แก้ไขย้อนหลังทุกแฟ้มในหน่วยงานทันที"], ans: 0 },
+            { q: "24. ข้อใดเป็นหลักสำคัญของการนิเทศหน้างานในช่วงนอกเวลาราชการที่มีเวลาจำกัด", choices: ["ก. ตรวจรายละเอียดทุกแฟ้มให้ครบถ้วนก่อนจึงให้คำแนะนำ", "ข. เน้นการตรวจความผิดพลาดของบุคลากรเป็นหลัก", "ค. เลือกนิเทศตามประเด็นเสี่ยงสำคัญ ให้ข้อเสนอแนะสั้น ชัดเจน และติดตามเฉพาะเรื่องจำเป็น", "ง. ให้หน่วยงานเขียนรายงานปัญหามาส่งแทนการนิเทศหน้างาน"], ans: 2 },
+            { q: "25. เมื่อผู้ป่วยหรือญาติร้องเรียนในช่วงนอกเวลาราชการ เวรตรวจการควรเริ่มต้นด้วยข้อใด", choices: ["ก. ส่งเรื่องให้วันทำการโดยไม่ต้องรับฟัง", "ข. รับฟังอย่างสุภาพ เป็นกลาง ประเมินปัญหา และดำเนินการแก้ไขเบื้องต้น", "ค. อธิบายว่าบุคลากรมีงานมาก", "ง. แจ้งให้ญาติทำหนังสือร้องเรียนเท่านั้น"], ans: 1 },
+            { q: "26. ข้อร้องเรียนลักษณะใดควรรายงานผู้บริหารทันที", choices: ["ก. ผู้ป่วยขอเปลี่ยนอาหาร", "ข. ญาติสอบถามเวลาเยี่ยม", "ค. ข้อร้องเรียนรุนแรง มีความขัดแย้งสูง หรือมีแนวโน้มกระทบชื่อเสียงและความเชื่อมั่นของโรงพยาบาล", "ง. ผู้ป่วยขอใบรับรองแพทย์"], ans: 2 },
+            { q: "27. การสื่อสารกับผู้ป่วยและญาติในสถานการณ์ตึงเครียดควรหลีกเลี่ยงข้อใด", choices: ["ก. โต้แย้งทันทีเพื่อปกป้องหน่วยงาน", "ข. รับฟังโดยไม่ขัดจังหวะ", "ค. ใช้น้ำเสียงสุภาพ", "ง. สรุปประเด็นและแจ้งแนวทางช่วยเหลือ"], ans: 0 },
+            { q: "28. เมื่อญาติผู้ป่วยไม่พอใจที่รอนานและเริ่มใช้ถ้อยคำรุนแรง พยาบาลเวรตรวจการควรดำเนินการอย่างไรเป็นอันดับแรก", choices: ["ก. แจ้งเจ้าหน้าที่รักษาความปลอดภัยทันทีโดยไม่ต้องพูดคุย", "ข. ชี้แจงว่าบุคลากรกำลังยุ่งและให้รอต่อ", "ค. บอกให้ญาติเขียนข้อร้องเรียนในวันทำการ", "ง. เข้าไปรับฟังอย่างสงบ แยกพื้นที่พูดคุยหากเหมาะสม ประเมินความเสี่ยง และประสานผู้เกี่ยวข้องให้ข้อมูลหรือแก้ไขปัญหา"], ans: 3 },
+            { q: "29. ข้อใดเป็นหลักสำคัญในการปฏิบัติหน้าที่ของเวรตรวจการตามมาตรฐานวิชาชีพ", choices: ["ก. ยึดความสะดวกของบุคลากรเป็นหลัก", "ข. ให้ญาติเป็นผู้ตัดสินใจแทนทุกกรณี", "ค. ปฏิบัติตามจริยธรรม สิทธิผู้ป่วย ความลับผู้ป่วย กฎหมาย และมาตรฐานการพยาบาล", "ง. เปิดเผยข้อมูลผู้ป่วยให้หน่วยงานอื่นทราบได้ทุกเรื่อง"], ans: 2 },
+            { q: "30. หากญาติสอบถามข้อมูลผู้ป่วยรายอื่น เวรตรวจการควรตอบอย่างไร", choices: ["ก. ให้ข้อมูลเพื่อสร้างความเข้าใจ", "ข. ปฏิเสธอย่างสุภาพและรักษาความลับของผู้ป่วย", "ค. ให้หัวหน้าเวรเป็นผู้ตอบแทน", "ง. เปิดเผยเฉพาะข้อมูลที่ไม่รุนแรง"], ans: 1 },
+            { q: "31. กรณีพบการปฏิบัติที่อาจกระทบสิทธิผู้ป่วย เวรตรวจการควรทำอย่างไร", choices: ["ก. แนะนำแก้ไขทันที ประสานผู้เกี่ยวข้อง และบันทึก/รายงานตามความเหมาะสม", "ข. เพิกเฉยหากไม่เกิดอุบัติการณ์", "ค. รอให้ผู้ป่วยร้องเรียนก่อน", "ง. แจ้งเฉพาะพยาบาลเจ้าของไข้โดยไม่ติดตามผล"], ans: 0 },
+            { q: "32. หากพบว่ามีการพูดคุยข้อมูลผู้ป่วยในพื้นที่ที่บุคคลอื่นได้ยิน พยาบาลเวรตรวจการควรทำอย่างไร", choices: ["ก. ไม่ต้องดำเนินการ หากไม่ได้เปิดเผยชื่อผู้ป่วยชัดเจน", "ข. รายงานผู้บริหารทันทีโดยไม่ต้องแจ้งทีม", "ค. ให้หยุดการส่งเวรทั้งหมดทันที", "ง. เตือนและแนะนำให้ย้ายการสื่อสารข้อมูลผู้ป่วยไปยังพื้นที่เหมาะสม เพื่อรักษาความลับและศักดิ์ศรีของผู้ป่วย"], ans: 3 },
+            { q: "33. เหตุการณ์ใดต้องรายงานผู้บริหารหรือผู้เกี่ยวข้องทันที", choices: ["ก. ผู้ป่วยขอเปลี่ยนห้องพัก", "ข. ญาติขอสำเนาเอกสาร", "ค. ระบบออกซิเจนขัดข้อง ผู้ป่วยเสียชีวิตผิดปกติ อุบัติเหตุหมู่ หรือเหตุการณ์รุนแรงที่กระทบความปลอดภัย", "ง. พยาบาลลืมลงชื่อในสมุดเวร"], ans: 2 },
+            { q: "34. เมื่อเกิดเหตุการณ์ฉุกเฉินที่กระทบหลายหน่วยงาน เวรตรวจการควรทำอย่างไร", choices: ["ก. ประเมินสถานการณ์ ประสานระบบฉุกเฉิน/ผู้เกี่ยวข้อง จัดลำดับความสำคัญ และรายงานตามลำดับขั้น", "ข. รอให้แต่ละหน่วยงานจัดการเอง", "ค. บันทึกเหตุการณ์หลังจบเวรเท่านั้น", "ง. โทรแจ้งเฉพาะหัวหน้าเวรของหน่วยงานที่เกิดเหตุ"], ans: 0 },
+            { q: "35. ความพร้อมของหน่วยงานต่อภาวะฉุกเฉินควรตรวจสอบเรื่องใด", choices: ["ก. ความสวยงามของห้องทำงาน", "ข. จำนวนแฟ้มเอกสาร", "ค. จำนวนญาติในหอผู้ป่วย", "ง. Emergency cart, oxygen, suction, defibrillator, ambu bag, emergency drug และช่องทางเรียกทีมช่วยเหลือ"], ans: 3 },
+            { q: "36. เมื่อพบว่าระบบออกซิเจนของหน่วยงานขัดข้องในขณะที่มีผู้ป่วยใช้ออกซิเจนหลายราย เวรตรวจการควรทำอย่างไร", choices: ["ก. รอฝ่ายช่างมาตรวจสอบก่อนจึงค่อยดำเนินการ", "ข. ประเมินผู้ป่วยที่ได้รับผลกระทบทันที จัดหาแหล่งออกซิเจนสำรอง ประสานฝ่ายช่าง แพทย์ หน่วยงานสนับสนุน และรายงานผู้บริหารตามระบบ", "ค. ให้พยาบาลในหน่วยงานแก้ไขเอง", "ง. บันทึกปัญหาไว้ในรายงานเวรตรวจและส่งต่อเวรถัดไป"], ans: 1 },
+            { q: "37. รายงานเวรตรวจการพยาบาลที่ดีควรมีข้อมูลใด", choices: ["ก. เฉพาะจำนวนหน่วยงานที่ตรวจเยี่ยม", "ข. เฉพาะชื่อหัวหน้าเวร", "ค. สถานการณ์สำคัญ ปัญหาที่พบ การดำเนินการแก้ไข การประสานงาน ผลลัพธ์ และประเด็นติดตามต่อ", "ง. เฉพาะเรื่องที่รายงานผู้บริหารแล้ว"], ans: 2 },
+            { q: "38. ข้อใดแสดงถึงการใช้ข้อมูลเวรตรวจการเพื่อพัฒนาคุณภาพ", choices: ["ก. นำข้อมูลปัญหาซ้ำ อุบัติการณ์ ข้อร้องเรียน และความเสี่ยงมาวิเคราะห์แนวโน้มและจัดทำแผนปรับปรุง", "ข. เก็บรายงานไว้โดยไม่วิเคราะห์", "ค. ใช้รายงานเพื่อประเมินความผิดของบุคลากรเท่านั้น", "ง. รายงานเฉพาะเหตุการณ์รุนแรง ส่วนเหตุการณ์เล็กไม่ต้องบันทึก"], ans: 0 },
+            { q: "39. หากพบปัญหาที่ยังไม่สามารถปิดเรื่องในเวรนั้นได้ เวรตรวจการควรทำอย่างไร", choices: ["ก. ไม่ต้องบันทึกเพราะยังไม่จบเรื่อง", "ข. รอให้หน่วยงานแจ้งกลับเอง", "ค. ระบุประเด็นค้าง ผู้รับผิดชอบติดตาม แนวทางดำเนินการต่อ และส่งต่อเวรถัดไปหรือผู้บริหาร", "ง. บันทึกว่า “ยังไม่เรียบร้อย” โดยไม่ต้องระบุรายละเอียด"], ans: 2 },
+            { q: "40. ข้อใดเป็นการบันทึกรายงานเวรตรวจการที่เหมาะสมที่สุดเมื่อพบปัญหาอัตรากำลังไม่เพียงพอ", choices: ["ก. “อัตรากำลังไม่พอ”", "ข. “หอผู้ป่วยแจ้งว่าคนไม่พอ ให้แก้ไขเอง”", "ค. “แจ้งผู้บริหารแล้ว”", "ง. “หอผู้ป่วยอายุรกรรมมี RN 2 คน ดูแลผู้ป่วย 32 ราย มีผู้ป่วยหนัก 5 ราย ผู้ป่วยรับใหม่ 3 ราย ประสานเวรเสริมจากหน่วยงานใกล้เคียง 1 คน และให้หัวหน้าเวรจัดลำดับงานสำคัญ ติดตามซ้ำเวลา 22.00 น.”"], ans: 3 }
+        ];
+
+        let currentQuizScore = 0;
+
+        function initQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+            
+            quizQuestions.forEach((item, index) => {
+                let html = `
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="font-bold text-slate-800 mb-4 text-base">${item.q}</p>
+                        <div class="space-y-3">
+                `;
+                
+                item.choices.forEach((choice, cIndex) => {
+                    html += `
+                        <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition">
+                            <input type="radio" name="q${index}" value="${cIndex}" class="quiz-option mr-3 w-5 h-5 text-blue-600">
+                            <span class="text-slate-700">${choice}</span>
+                        </label>
+                    `;
+                });
+                
+                html += `</div></div>`;
+                container.innerHTML += html;
+            });
+        }
+
+        function submitQuiz() {
+            let score = 0;
+            let answered = 0;
+            
+            quizQuestions.forEach((item, index) => {
+                const selected = document.querySelector(`input[name="q${index}"]:checked`);
+                if (selected) {
+                    answered++;
+                    if (parseInt(selected.value) === item.ans) {
+                        score++;
+                    }
+                }
+            });
+
+            if (answered < quizQuestions.length) {
+                alert(`กรุณาทำแบบทดสอบให้ครบทุกข้อ (ทำไปแล้ว ${answered}/${quizQuestions.length})`);
+                return;
+            }
+
+            currentQuizScore = score;
+            document.getElementById('quiz-score-display').innerText = currentQuizScore;
+            
+            document.getElementById('quiz-container').classList.add('hidden');
+            document.getElementById('submit-quiz-btn').classList.add('hidden');
+            document.getElementById('quiz-result-box').classList.remove('hidden');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function transferScoreToAssessment() {
+            const type = document.getElementById('quiz-type').value;
+            if (type === 'pre') {
+                document.getElementById('pre-test').value = currentQuizScore;
+            } else {
+                document.getElementById('post-test').value = currentQuizScore;
+            }
+            
+            switchView('assessment');
+            
+            const targetInput = document.getElementById(`${type}-test`);
+            targetInput.classList.add('ring-4', 'ring-emerald-300', 'bg-emerald-50');
+            setTimeout(() => {
+                targetInput.classList.remove('ring-4', 'ring-emerald-300', 'bg-emerald-50');
+            }, 2000);
+        }
+
+        function resetQuiz() {
+            document.getElementById('quiz-container').classList.remove('hidden');
+            document.getElementById('submit-quiz-btn').classList.remove('hidden');
+            document.getElementById('quiz-result-box').classList.add('hidden');
+            
+            const radios = document.querySelectorAll('.quiz-option');
+            radios.forEach(r => r.checked = false);
+            currentQuizScore = 0;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ================= ASSESSMENT & DASHBOARD DATA =================
+        const competenciesData = [
+            { id: 1, title: "1. ภาวะผู้นำและการตัดสินใจ", ind: ["พึ่งพาผู้อื่น/ลังเล", "ตัดสินใจได้บ้าง", "ประเมินและตัดสินใจเหมาะสม", "นำทีมเคสซับซ้อนได้", "เป็นผู้นำเชิงรุก"] },
+            { id: 2, title: "2. บริหารอัตรากำลัง/ทรัพยากร", ind: ["ประเมินไม่ได้", "ประเมินได้บางส่วน", "จัดสรรทรัพยากรทันเวลา", "วิเคราะห์ล่วงหน้าได้", "พัฒนาระบบอัตรากำลัง"] },
+            { id: 3, title: "3. ประเมินผู้ป่วยเสี่ยงสูง", ind: ["ระบุไม่ได้", "วิเคราะห์ไม่แม่นยำ", "ประเมิน EWS ได้ตามเกณฑ์", "วิเคราะห์เชิงระบบได้", "พัฒนาระบบ Tracking"] },
+            { id: 4, title: "4. จัดการความเสี่ยง/ความปลอดภัย", ind: ["ระบุไม่ได้", "แก้ไขไม่ต่อเนื่อง", "จัดการความเสี่ยงสำคัญได้", "ทำ RCA ป้องกันเชิงระบบได้", "สร้างวัฒนธรรมความปลอดภัย"] },
+            { id: 5, title: "5. สื่อสารและประสานงาน", ind: ["ข้อมูลขาดหาย", "ขาดการสรุปประเด็น", "สื่อสาร SBAR ราบรื่น", "ประสานความขัดแย้งได้", "พัฒนาช่องทางสื่อสารใหม่"] },
+            { id: 6, title: "6. นิเทศและให้คำปรึกษา", ind: ["ให้คำแนะนำไม่ได้", "แนะนำเรื่องทั่วไป", "นิเทศและแก้ปัญหาหน้างานได้", "เป็นพี่เลี้ยงชั้นเยี่ยม", "สร้างระบบ Coaching"] },
+            { id: 7, title: "7. จัดการข้อร้องเรียน", ind: ["รับมือไม่ได้", "รับฟังแต่เจรจาไม่ได้", "จัดการเบื้องต้นสุภาพ", "เจรจาเคสซับซ้อนให้ยุติได้", "วางแผนป้องกันเชิงรุก"] },
+            { id: 8, title: "8. จริยธรรมและกฎหมาย", ind: ["ขาดความเข้าใจ", "ต้องมีผู้ชี้แนะใกล้ชิด", "ปฏิบัติตามมาตรฐานถูกต้อง", "ปกป้องสิทธิผู้ป่วยได้ดี", "เป็นที่ปรึกษาด้านจริยธรรม"] },
+            { id: 9, title: "9. บริหารเหตุฉุกเฉิน", ind: ["ตื่นตระหนก/ทำไม่ได้", "สั่งการไม่ต่อเนื่อง", "ร่วมบริหารและรายงานได้", "นำทีมตอบโต้วิกฤตได้", "พัฒนาระบบเตรียมความพร้อม"] },
+            { id: 10, title: "10. รายงาน/วิเคราะห์ข้อมูล", ind: ["บันทึกไม่ครบ", "ขาดการวิเคราะห์เชิงลึก", "รายงานครบถ้วนชัดเจน", "วิเคราะห์ทำ CQI ได้", "ใช้ Data Analytics ขับเคลื่อน"] }
+        ];
+
+        let database = [];
+        let chartsInstance = {};
+
+        function wrapLabel(text, max = 15) {
+            const words = text.split(' ');
+            let lines = [];
+            let current = '';
+            words.forEach(w => {
+                if ((current + w).length > max && current !== '') {
+                    lines.push(current.trim());
+                    current = '';
+                }
+                current += w + ' ';
+            });
+            if (current.trim() !== '') lines.push(current.trim());
+            return lines;
+        }
+
+        const tooltipConfig = {
+            tooltip: {
+                callbacks: {
+                    title: function(tooltipItems) {
+                        const item = tooltipItems[0];
+                        let label = item.chart.data.labels[item.dataIndex];
+                        if (Array.isArray(label)) return label.join(' ');
+                        return label;
+                    }
+                }
+            }
+        };
+
+        function initApp() {
+            initQuiz();
+
+            const container = document.getElementById('competency-container');
+            competenciesData.forEach((c, idx) => {
+                let html = `<div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 class="font-bold text-lg mb-3 text-slate-800">${c.title}</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-2">`;
+                
+                c.ind.forEach((text, i) => {
+                    const val = i + 1;
+                    html += `
+                        <label class="cursor-pointer">
+                            <input type="radio" name="comp_${idx}" value="${val}" class="hidden radio-btn">
+                            <div class="h-full border rounded-lg p-3 text-center text-sm font-medium text-slate-600 bg-slate-50 transition hover:bg-blue-50 hover:border-blue-200 flex flex-col justify-center">
+                                <span class="font-bold text-lg mb-1 block">LV ${val}</span>
+                                <span class="text-xs leading-tight">${text}</span>
+                            </div>
+                        </label>
+                    `;
+                });
+                html += `</div></div>`;
+                container.innerHTML += html;
+            });
+            
+            // Mock Data สำหรับแดชบอร์ด มีข้อมูล Strengths / Weaknesses
+            database.push(
+                { name: "วิไลวรรณ ใจรักษ์", dept: "IPD", round: "1 ปี", pre: 24, post: 35, avg: 4.2, grade: "ดีมาก", strengths: ["การรายงาน/วิเคราะห์ข้อมูล", "จริยธรรมและกฎหมาย"], weaknesses: [], idp: "-", scores: [4,5,4,4,5,4,4,5,4,3] },
+                { name: "สุดาพร มั่นคง", dept: "ICU", round: "6 เดือน", pre: 18, post: 29, avg: 2.8, grade: "ต้องพัฒนา", strengths: ["จริยธรรมและกฎหมาย"], weaknesses: ["ประเมินผู้ป่วยเสี่ยงสูง", "สื่อสารและประสานงาน"], idp: "ประเมินผู้ป่วยเสี่ยงสูง (ฝึกสถานการณ์จำลอง), สื่อสารและประสานงาน (จัดระบบพี่เลี้ยง)", scores: [3,3,2,3,2,3,3,4,3,2] },
+                { name: "นภาวดี ศรีวิไล", dept: "ER", round: "ก่อนปฏิบัติงานจริง", pre: 22, post: 32, avg: 3.4, grade: "ผ่านเกณฑ์", strengths: ["บริหารเหตุฉุกเฉิน"], weaknesses: ["จัดการความเสี่ยง/ความปลอดภัย"], idp: "จัดการความเสี่ยง/ความปลอดภัย (ฝึกสถานการณ์จำลอง)", scores: [4,3,4,2,3,3,4,3,4,4] }
+            );
+
+            switchView('assessment');
+        }
+
+        function toggleEvaluator() {
+            const isSelf = document.querySelector('input[name="evalType"]:checked').value === 'self';
+            document.getElementById('evaluator-details').style.display = isSelf ? 'none' : 'block';
+        }
+
+        function switchView(view) {
+            document.getElementById('view-test').classList.add('hidden');
+            document.getElementById('view-assessment').classList.add('hidden');
+            document.getElementById('view-login').classList.add('hidden');
+            document.getElementById('view-dashboard').classList.add('hidden');
+            
+            document.getElementById('nav-test').classList.remove('tab-active', 'text-white');
+            document.getElementById('nav-assessment').classList.remove('tab-active', 'text-white');
+            document.getElementById('nav-dashboard').classList.remove('tab-active', 'text-white');
+            
+            document.getElementById('nav-test').classList.add('text-slate-400');
+            document.getElementById('nav-assessment').classList.add('text-slate-400');
+            document.getElementById('nav-dashboard').classList.add('text-slate-400');
+
+            document.getElementById(`view-${view}`).classList.remove('hidden');
+            
+            if(view === 'test' || view === 'assessment' || view === 'dashboard') {
+                document.getElementById(`nav-${view}`).classList.add('tab-active', 'text-white');
+                document.getElementById(`nav-${view}`).classList.remove('text-slate-400');
+            }
+
+            window.scrollTo(0,0);
+        }
+
+        function submitAssessment() {
+            const name = document.getElementById('nurse-name').value;
+            const dept = document.getElementById('nurse-dept').value;
+            const round = document.getElementById('eval-round').value;
+            const pre = parseInt(document.getElementById('pre-test').value) || 0;
+            const post = parseInt(document.getElementById('post-test').value) || 0;
+            
+            if (!name || !dept) { alert("กรุณากรอกชื่อและหน่วยงาน"); return; }
+
+            let scores = [];
+            let strengths = [];
+            let weaknesses = [];
+            let idpList = [];
+
+            for (let i = 0; i < 10; i++) {
+                const el = document.querySelector(`input[name="comp_${i}"]:checked`);
+                if (!el) { alert(`กรุณาประเมินสมรรถนะข้อที่ ${i+1}`); return; }
+                const val = parseInt(el.value);
+                scores.push(val);
+                
+                let compTitle = competenciesData[i].title.split('.')[1].trim();
+
+                if (val >= 4) {
+                    strengths.push(compTitle);
+                } else if (val < 3) {
+                    weaknesses.push(compTitle);
+                    let method = (i===2 || i===3 || i===8) ? "ฝึกสถานการณ์จำลอง (Simulation)" : "จัดระบบพี่เลี้ยง (Coaching)";
+                    idpList.push(`${compTitle} (${method})`);
+                }
+            }
+
+            const sum = scores.reduce((a, b) => a + b, 0);
+            const avg = (sum / 10).toFixed(2);
+            let grade = "";
+            if (avg >= 4.5) grade = "ดีเยี่ยม";
+            else if (avg >= 3.5) grade = "ดีมาก";
+            else if (avg >= 3.0) grade = "ผ่านเกณฑ์";
+            else if (avg >= 2.5) grade = "ต้องพัฒนา";
+            else grade = "ไม่ผ่านเกณฑ์";
+
+            const idpText = idpList.length > 0 ? idpList.join(', ') : "-";
+
+            database.push({ name, dept, round, pre, post, avg: parseFloat(avg), grade, strengths, weaknesses, idp: idpText, scores });
+            
+            // Pop-up สรุปผลรายบุคคล
+            document.getElementById('modal-avg-score').innerText = avg;
+            const gradeEl = document.getElementById('modal-grade');
+            gradeEl.innerText = grade;
+            gradeEl.className = "text-xl font-bold px-3 py-1 rounded-full border ";
+            if(avg >= 3.0) gradeEl.classList.add("bg-emerald-100", "text-emerald-700", "border-emerald-200");
+            else gradeEl.classList.add("bg-rose-100", "text-rose-700", "border-rose-200");
+
+            document.getElementById('modal-strengths').innerText = strengths.length > 0 ? strengths.join(', ') : "ไม่มีสมรรถนะที่โดดเด่น (ระดับ 4-5)";
+            document.getElementById('modal-weaknesses').innerText = weaknesses.length > 0 ? weaknesses.join(', ') : "ไม่มีข้อบกพร่องที่ต้องเร่งพัฒนา";
+
+            document.getElementById('result-modal').classList.remove('hidden');
+            
+            // Reset Form
+            document.getElementById('nurse-name').value = '';
+            document.getElementById('pre-test').value = '';
+            document.getElementById('post-test').value = '';
+            document.querySelectorAll('.radio-btn').forEach(r => r.checked = false);
+        }
+
+        function closeResultModal() {
+            document.getElementById('result-modal').classList.add('hidden');
+            window.scrollTo(0,0);
+        }
+
+        function goToLoginFromModal() {
+            closeResultModal();
+            switchView('login');
+        }
+
+        function processLogin() {
+            const user = document.getElementById('login-user').value;
+            if (!user) { alert("กรุณาเลือกชื่อผู้ใช้งาน"); return; }
+            document.getElementById('dash-user-name').innerText = user;
+            renderDashboard();
+            switchView('dashboard');
+        }
+
+        function renderDashboard() {
+            document.getElementById('dash-total-users').innerText = database.length;
+            
+            const totalAvg = database.reduce((sum, item) => sum + item.avg, 0) / database.length;
+            document.getElementById('dash-avg-score').innerText = totalAvg ? totalAvg.toFixed(2) : "0.0";
+            
+            const preAvg = database.reduce((sum, item) => sum + item.pre, 0) / database.length;
+            const postAvg = database.reduce((sum, item) => sum + item.post, 0) / database.length;
+            document.getElementById('dash-avg-pre').innerText = preAvg ? Math.round(preAvg) : 0;
+            document.getElementById('dash-avg-post').innerText = postAvg ? Math.round(postAvg) : 0;
+
+            // คำนวณจุดแข็ง-จุดอ่อนองค์กร
+            let compAverages = new Array(10).fill(0);
+            let validRecords = database.filter(d => d.scores && d.scores.length === 10);
+            if(validRecords.length > 0) {
+                validRecords.forEach(d => {
+                    d.scores.forEach((s, i) => compAverages[i] += s);
+                });
+                compAverages = compAverages.map(sum => parseFloat((sum / validRecords.length).toFixed(1)));
+                
+                let maxScore = Math.max(...compAverages);
+                let minScore = Math.min(...compAverages);
+                let topStrengthIdx = compAverages.indexOf(maxScore);
+                let topWeaknessIdx = compAverages.indexOf(minScore);
+
+                document.getElementById('dash-top-strength').innerText = competenciesData[topStrengthIdx].title.split('.')[1].trim();
+                document.getElementById('dash-top-weakness').innerText = competenciesData[topWeaknessIdx].title.split('.')[1].trim();
+            }
+
+            const tbody = document.getElementById('dashboard-table-body');
+            tbody.innerHTML = database.map(d => {
+                let badgeColor = "bg-emerald-100 text-emerald-700";
+                if(d.grade === "ต้องพัฒนา" || d.grade === "ไม่ผ่านเกณฑ์") badgeColor = "bg-rose-100 text-rose-700";
+                else if(d.grade === "ผ่านเกณฑ์") badgeColor = "bg-blue-100 text-blue-700";
+
+                let strHtml = d.strengths && d.strengths.length ? `<div class="text-emerald-600 text-xs mt-2"><b>+ จุดแข็ง:</b> ${d.strengths.join(', ')}</div>` : '';
+                let weakHtml = d.weaknesses && d.weaknesses.length ? `<div class="text-rose-600 text-xs mt-1"><b>- จุดอ่อน:</b> ${d.weaknesses.join(', ')}</div>` : '';
+                
+                return `<tr>
+                    <td class="p-4 align-top">
+                        <div class="font-bold text-slate-700">${d.name}</div>
+                        <div class="font-normal text-xs text-slate-400">${d.dept}</div>
+                    </td>
+                    <td class="p-4 align-top">${d.round}</td>
+                    <td class="p-4 text-center font-bold align-top">${d.avg}</td>
+                    <td class="p-4 text-center font-bold align-top">${d.post} <span class="text-xs font-normal">/40</span></td>
+                    <td class="p-4 align-top">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${badgeColor}">${d.grade}</span>
+                        ${strHtml}
+                        ${weakHtml}
+                    </td>
+                    <td class="p-4 text-xs text-slate-500 max-w-xs align-top whitespace-normal" title="${d.idp}">${d.idp || '-'}</td>
+                </tr>`;
+            }).join('');
+
+            drawCharts(compAverages.length > 0 ? compAverages : [3,3,3,3,3,3,3,3,3,3]);
+        }
+
+        function drawCharts(radarData) {
+            Chart.defaults.font.family = "'Sarabun', sans-serif";
+            const radarLabels = competenciesData.map(c => wrapLabel(c.title.split('.')[1].trim(), 12));
+            
+            if(chartsInstance.radar) chartsInstance.radar.destroy();
+            const ctxRadar = document.getElementById('radarChart').getContext('2d');
+            chartsInstance.radar = new Chart(ctxRadar, {
+                type: 'radar',
+                data: {
+                    labels: radarLabels,
+                    datasets: [
+                        { label: 'เฉลี่ยองค์กร', data: radarData, backgroundColor: 'rgba(37, 99, 235, 0.2)', borderColor: '#2563eb', borderWidth: 2 },
+                        { label: 'เป้าหมาย (ระดับ 3)', data: [3,3,3,3,3,3,3,3,3,3], borderColor: '#f59e0b', borderDash: [5,5], borderWidth: 2, backgroundColor: 'transparent', pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, display: false } } }, plugins: tooltipConfig }
+            });
+
+            if(chartsInstance.bar) chartsInstance.bar.destroy();
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            chartsInstance.bar = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['ครั้งแรก', '1 เดือน', '3 เดือน', '6 เดือน', '1 ปี'],
+                    datasets: [
+                        { label: 'Pre-test เฉลี่ย', data: [20, 22, 23, 24, 25], backgroundColor: '#94a3b8', borderRadius: 4 },
+                        { label: 'Post-test เฉลี่ย', data: [30, 32, 34, 35, 38], backgroundColor: '#059669', borderRadius: 4 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: tooltipConfig }
+            });
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
